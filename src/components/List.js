@@ -2,6 +2,7 @@
 
 import { LIST_ITEMS } from '@/lib/constants';
 import gsap from 'gsap';
+import { SplitText } from 'gsap/SplitText';
 import Image from 'next/image';
 import { useEffect, useRef } from 'react';
 
@@ -10,6 +11,9 @@ export default function List() {
 	const imageContainerRef = useRef(null);
 	const imagesRef = useRef([]);
 	const itemsRef = useRef([]);
+	const titlesRef = useRef([]);
+	const artistsRef = useRef([]);
+	const separatorsRef = useRef([]);
 	const zCount = useRef(0);
 	const currIndex = useRef(0);
 
@@ -90,6 +94,45 @@ export default function List() {
 		};
 	}, []);
 
+	// Run text and separator animations on mount
+	useEffect(() => {
+		if (window.innerWidth < 992) return;
+		gsap.registerPlugin(SplitText);
+
+		const titleEls = titlesRef.current.filter(Boolean);
+		const artistEls = artistsRef.current.filter(Boolean);
+		const separatorEls = separatorsRef.current.filter(Boolean);
+
+		const titleSplits = titleEls.map(
+			(el) => el.__splitInstance || new SplitText(el, { type: 'words, chars', autoSplit: true, mask: 'words' })
+		);
+		titleEls.forEach((el, i) => {
+			if (!el.__splitInstance) el.__splitInstance = titleSplits[i];
+		});
+		const artistSplits = artistEls.map(
+			(el) => el.__splitInstance || new SplitText(el, { type: 'words, chars', autoSplit: true, mask: 'words' })
+		);
+		artistEls.forEach((el, i) => {
+			if (!el.__splitInstance) el.__splitInstance = artistSplits[i];
+		});
+
+		const titleCharsArr = titleSplits.map((s) => s.chars);
+		const artistCharsArr = artistSplits.map((s) => s.chars);
+
+		titleCharsArr.forEach((chars) => gsap.set(chars, { yPercent: 100 }));
+		artistCharsArr.forEach((chars) => gsap.set(chars, { yPercent: 100 }));
+		gsap.set(separatorEls, { width: '0%' });
+
+		const master = gsap.timeline({ defaults: { ease: 'expo.inOut' } });
+		const itemStagger = 0.08;
+
+		titleCharsArr.forEach((chars, idx) => {
+			master.to(chars, { yPercent: 0, stagger: 0.016, duration: 2.4 }, idx * itemStagger);
+			master.to(artistCharsArr[idx], { yPercent: 0, stagger: 0.016, duration: 2.4 }, idx * itemStagger + 0.05);
+			master.to(separatorEls[idx], { width: '100%', duration: 2.4 }, idx * itemStagger);
+		});
+	}, []);
+
 	return (
 		<section className='list__section'>
 			<div className='container'>
@@ -103,12 +146,27 @@ export default function List() {
 									ref={(ref) => (itemsRef.current[idx] = ref)}
 									onMouseEnter={() => activeImageHandler(idx)}
 								>
-									{idx === 0 && <div className='separator'></div>}
+									{idx === 0 && (
+										<div
+											className='separator'
+											ref={(ref) => (separatorsRef.current[0] = ref)}
+										></div>
+									)}
 									<div className='list__item-inner'>
-										<div className='list__item-title'>{item.title}</div>
-										<div className='list__item-artist'>{item.artist}</div>
+										<div className='list__item-title' ref={(ref) => (titlesRef.current[idx] = ref)}>
+											{item.title}
+										</div>
+										<div
+											className='list__item-artist'
+											ref={(ref) => (artistsRef.current[idx] = ref)}
+										>
+											{item.artist}
+										</div>
 									</div>
-									<div className='separator'></div>
+									<div
+										className='separator'
+										ref={(ref) => (separatorsRef.current[idx + 1] = ref)}
+									></div>
 								</li>
 							);
 						})}
